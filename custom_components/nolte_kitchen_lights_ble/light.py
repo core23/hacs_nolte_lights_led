@@ -14,7 +14,7 @@ from homeassistant.components.light import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_MAC, CONF_NAME
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
@@ -49,6 +49,7 @@ class KitchenLight(LightEntity):
         )
         self._attr_unique_id = f"nolte_kitchen_light_{mac.replace(':', '_').lower()}"
         self._attr_device_info = DeviceInfo(
+            connections={(CONNECTION_BLUETOOTH, mac)},
             identifiers={(DOMAIN, mac)},
             name=entry.data[CONF_NAME],
             manufacturer="Nolte",
