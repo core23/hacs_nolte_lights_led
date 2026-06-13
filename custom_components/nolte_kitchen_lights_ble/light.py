@@ -1,10 +1,9 @@
+"""Light platform for Nolte Kitchen Lights BLE."""
+
 from __future__ import annotations
 
 import logging
 from typing import Any
-
-from .nolte_kitchen_lights import NolteKitchenLightsInstance
-from . import DOMAIN
 
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
@@ -15,7 +14,11 @@ from homeassistant.components.light import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_MAC, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .const import DOMAIN
+from .nolte_kitchen_lights import NolteKitchenLightsInstance
 
 LOGGER = logging.getLogger(__name__)
 
@@ -37,19 +40,20 @@ class KitchenLight(LightEntity):
     _attr_name = None
 
     def __init__(self, entry: ConfigEntry, hass: HomeAssistant) -> None:
+        mac: str = entry.data[CONF_MAC]
         self._light = NolteKitchenLightsInstance(
-            entry.data[CONF_MAC],
+            mac,
             hass,
             self._attr_min_color_temp_kelvin,
             self._attr_max_color_temp_kelvin,
         )
-        self._attr_unique_id = f"nolte_kitchen_light_{entry.data[CONF_MAC].replace(':', '_').lower()}"
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, entry.data[CONF_MAC])},
-            "name": entry.data[CONF_NAME],
-            "manufacturer": "Nolte",
-            "model": "LED-Emotion-Bluetooth-Modul",
-        }
+        self._attr_unique_id = f"nolte_kitchen_light_{mac.replace(':', '_').lower()}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, mac)},
+            name=entry.data[CONF_NAME],
+            manufacturer="Nolte",
+            model="LED-Emotion-Bluetooth-Modul",
+        )
         self._state: bool | None = None
         self._brightness: int | None = None
         self._color_temp_kelvin: int | None = None

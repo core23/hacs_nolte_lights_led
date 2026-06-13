@@ -1,3 +1,5 @@
+"""Config flow for Nolte Kitchen Lights BLE."""
+
 from __future__ import annotations
 
 import re
@@ -7,10 +9,18 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_MAC, CONF_NAME
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from . import DOMAIN
+from .const import DOMAIN
 
 MAC_REGEX = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
+
+_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_MAC): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+        vol.Optional(CONF_NAME): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+    }
+)
 
 
 class NolteKitchenLightsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -35,9 +45,6 @@ class NolteKitchenLightsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema({
-                vol.Required(CONF_MAC): str,
-                vol.Optional(CONF_NAME): str,
-            }),
+            data_schema=_SCHEMA,
             errors=errors,
         )
