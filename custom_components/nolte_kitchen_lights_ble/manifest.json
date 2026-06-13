@@ -2,6 +2,7 @@
   "domain": "nolte_kitchen_lights_ble",
   "name": "Nolte Kitchen Lights BLE",
   "codeowners": ["@core23"],
+  "config_flow": true,
   "dependencies": ["bluetooth_adapters"],
   "documentation": "https://github.com/core23/nolte_kitchen_lights_ble",
   "iot_class": "assumed_state",

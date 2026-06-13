@@ -1,82 +1,58 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from .nolte_kitchen_lights import NolteKitchenLightsInstance
-import voluptuous as vol
+from . import DOMAIN
 
-from pprint import pformat
-
-import homeassistant.helpers.config_validation as cv
 from homeassistant.components.light import (
-    ATTR_BRIGHTNESS, 
+    ATTR_BRIGHTNESS,
     ATTR_COLOR_TEMP_KELVIN,
-    PLATFORM_SCHEMA, 
-    ColorMode, 
-    LightEntity
+    ColorMode,
+    LightEntity,
 )
-from homeassistant.const import CONF_NAME, CONF_MAC
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_MAC, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 LOGGER = logging.getLogger(__name__)
 
-PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend({
-    vol.Optional(CONF_NAME): cv.string,
-    vol.Required(CONF_MAC): cv.string,
-})
 
-def setup_platform(
+async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigType,
-    add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
-    LOGGER.info(pformat(config))
-    
-    light = {
-        "name": config[CONF_NAME],
-        "mac": config[CONF_MAC]
-    }
-    
-    add_entities([KitchenLight(light, hass)])
+    async_add_entities([KitchenLight(entry, hass)])
+
 
 class KitchenLight(LightEntity):
     _attr_color_mode = ColorMode.COLOR_TEMP
-    _attr_supported_color_modes = { ColorMode.COLOR_TEMP }
+    _attr_supported_color_modes = {ColorMode.COLOR_TEMP}
     _attr_min_color_temp_kelvin = 2000
     _attr_max_color_temp_kelvin = 6500
+    _attr_has_entity_name = True
+    _attr_name = None
 
-    def __init__(self, light, hass) -> None:
-        LOGGER.info(pformat(light))
+    def __init__(self, entry: ConfigEntry, hass: HomeAssistant) -> None:
         self._light = NolteKitchenLightsInstance(
-            light["mac"], 
-            hass, 
-            self._attr_min_color_temp_kelvin, 
-            self._attr_max_color_temp_kelvin
+            entry.data[CONF_MAC],
+            hass,
+            self._attr_min_color_temp_kelvin,
+            self._attr_max_color_temp_kelvin,
         )
-        self._name = light["name"]
-        self._state = None
-        self._brightness = None
-        self._color_temp_kelvin = None
-
-    @property
-    def unique_id(self):
-        return f"nolte_kitchen_light_{ self._light.mac.replace(':', '_').lower() }"
-
-    @property
-    def device_info(self):
-        return {
-            "identifiers": { ("nolte_kitchen_lights_ble", self._light.mac) },
-            "name": self._name,
+        self._attr_unique_id = f"nolte_kitchen_light_{entry.data[CONF_MAC].replace(':', '_').lower()}"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.data[CONF_MAC])},
+            "name": entry.data[CONF_NAME],
             "manufacturer": "Nolte",
             "model": "LED-Emotion-Bluetooth-Modul",
         }
-
-    @property
-    def name(self) -> str:
-        return self._name
+        self._state: bool | None = None
+        self._brightness: int | None = None
+        self._color_temp_kelvin: int | None = None
 
     @property
     def brightness(self) -> int | None:
@@ -90,13 +66,11 @@ class KitchenLight(LightEntity):
     def is_on(self) -> bool | None:
         return self._state
 
-    async def async_turn_on(self, **kwargs: Any) -> None:   
+    async def async_turn_on(self, **kwargs: Any) -> None:
         if ATTR_BRIGHTNESS in kwargs:
-            self._brightness = kwargs.get(ATTR_BRIGHTNESS)
-
+            self._brightness = kwargs[ATTR_BRIGHTNESS]
         if ATTR_COLOR_TEMP_KELVIN in kwargs:
-            self._color_temp_kelvin = kwargs.get(ATTR_COLOR_TEMP_KELVIN)
-            
+            self._color_temp_kelvin = kwargs[ATTR_COLOR_TEMP_KELVIN]
         await self._light.turn_on(self._brightness, self._color_temp_kelvin)
 
     async def async_turn_off(self, **kwargs: Any) -> None:

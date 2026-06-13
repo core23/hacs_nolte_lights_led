@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nolte Kitchen Lights BLE",
+        "data": {
+          "mac": "MAC Address",
+          "name": "Name"
+        },
+        "data_description": {
+          "mac": "Bluetooth MAC address of the light controller (e.g. AA:BB:CC:DD:EE:FF). Look for a device named \"Quintic BLE\" using an app like nRF Connect."
+        }
+      }
+    },
+    "error": {
+      "invalid_mac": "Invalid MAC address. Expected format: AA:BB:CC:DD:EE:FF"
+    },
+    "abort": {
+      "already_configured": "This device is already configured."
+    }
+  }
+}

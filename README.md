@@ -16,13 +16,12 @@ Unoffical Home Assistant integration for Nolte kitchen lights with LED-Emotion-B
 Copy the folder `nolte_kitchen_lights_ble` into the `custom_components` folder of your Home Assistant instance and restart Home Assistant.
 
 ## Usage
-First, you need to determine the MAC address of the light controller. This can be done using an app like **nRF Connect**. Look for a device named **"Quintic BLE"**.  
 
-Once you have the MAC address, add the light controller to your `configuration.yaml`:  
+First, determine the Bluetooth MAC address of your light controller using an app like **nRF Connect**. Look for a device named **"Quintic BLE"**.
 
-```
-light:
-  - platform: nolte_kitchen_lights_ble
-    name: "Kitchen light"
-    mac: "XX:XX:XX:XX:XX:XX"
-```
+Then add the integration via the Home Assistant UI:
+
+1. Go to **Settings → Devices & Services**
+2. Click **Add Integration** and search for "Nolte Kitchen Lights BLE"
+3. Enter the MAC address and an optional name
+4. Click **Submit**
