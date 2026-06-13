@@ -76,7 +76,10 @@ class KitchenLight(LightEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._light.turn_off()
 
-    def update(self) -> None:
+    async def async_will_remove_from_hass(self) -> None:
+        await self._light.disconnect()
+
+    async def async_update(self) -> None:
         self._state = self._light.is_on
         self._brightness = self._light.brightness
         self._color_temp_kelvin = self._light.color_temp_kelvin

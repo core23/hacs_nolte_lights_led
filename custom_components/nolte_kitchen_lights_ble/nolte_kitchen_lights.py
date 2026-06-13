@@ -22,8 +22,9 @@ class NolteKitchenLightsInstance:
         self._brightness = 254
         self._kelvin_min = kelvin_min
         self._kelvin_max = kelvin_max
-        self._color_temp_kelvin = (kelvin_min + kelvin_max) / 2 
+        self._color_temp_kelvin = (kelvin_min + kelvin_max) // 2
         self._is_initialized = False
+        self._should_reconnect = True
 
         self._hass.add_job(self.init_lights())
 
@@ -113,6 +114,9 @@ class NolteKitchenLightsInstance:
                 LOGGER.warning(f'Cannot connect: {error}')
 
     async def disconnect(self):
+        self._should_reconnect = False
+        if self._client is None:
+            return
         if self._client.is_connected:
             try:
                 await self._client.disconnect()
@@ -122,6 +126,8 @@ class NolteKitchenLightsInstance:
 
     async def reconnect(self):
         await asyncio.sleep(3)
+        if not self._should_reconnect:
+            return
         await self.connect()
         
     def on_disconnect(self, client):
@@ -137,4 +143,4 @@ class NolteKitchenLightsInstance:
         warm_brightness = int((1.0 - (float(color_temp_kelvin - self._kelvin_min) / float(self._kelvin_max - self._kelvin_min))) * 254.0)
         warm_white = int(((254 - warm_brightness) / 254.0) * brightness)
         cold_white = int((warm_brightness / 254.0) * brightness)
-        return bytes.fromhex("0202") + warm_white.to_bytes() + cold_white.to_bytes()
+        return bytes.fromhex("0202") + warm_white.to_bytes(1, 'big') + cold_white.to_bytes(1, 'big')
