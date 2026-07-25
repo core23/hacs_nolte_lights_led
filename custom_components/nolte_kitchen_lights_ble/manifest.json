@@ -4,9 +4,9 @@
   "codeowners": ["@core23"],
   "config_flow": true,
   "dependencies": ["bluetooth"],
-  "documentation": "https://github.com/core23/nolte_kitchen_lights_ble",
+  "documentation": "https://github.com/core23/hacs_nolte_lights_led",
   "integration_type": "device",
   "iot_class": "assumed_state",
-  "issue_tracker": "https://github.com/core23/nolte_kitchen_lights_ble/issues",
+  "issue_tracker": "https://github.com/core23/hacs_nolte_lights_led/issues",
   "version": "0.1.0"
 }

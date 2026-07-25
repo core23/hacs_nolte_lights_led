@@ -10,9 +10,9 @@
 **Control your Nolte kitchen lighting straight from Home Assistant — over Bluetooth, without the vendor app and without a cloud account.**
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=flat-square)](https://hacs.xyz)
-[![Release](https://img.shields.io/github/v/release/core23/nolte_kitchen_lights_ble?display_name=tag&sort=semver&style=flat-square)](https://github.com/core23/nolte_kitchen_lights_ble/releases)
-[![Validate](https://img.shields.io/github/actions/workflow/status/core23/nolte_kitchen_lights_ble/validate.yml?branch=main&label=validate&style=flat-square)](https://github.com/core23/nolte_kitchen_lights_ble/actions/workflows/validate.yml)
-[![License](https://img.shields.io/github/license/core23/nolte_kitchen_lights_ble?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/core23/hacs_nolte_lights_led?display_name=tag&sort=semver&style=flat-square)](https://github.com/core23/hacs_nolte_lights_led/releases)
+[![Validate](https://img.shields.io/github/actions/workflow/status/core23/hacs_nolte_lights_led/validate.yml?branch=main&label=validate&style=flat-square)](https://github.com/core23/hacs_nolte_lights_led/actions/workflows/validate.yml)
+[![License](https://img.shields.io/github/license/core23/hacs_nolte_lights_led?style=flat-square)](LICENSE)
 
 </div>
 
@@ -57,11 +57,11 @@ are not branded Nolte — untested, so feedback is welcome.
 
 ### HACS
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=core23&repository=nolte_kitchen_lights_ble&category=integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=core23&repository=hacs_nolte_lights_led&category=integration)
 
 1. Open **HACS** in your Home Assistant instance
 2. Open the three-dot menu in the top right corner and choose **Custom repositories**
-3. Add `https://github.com/core23/nolte_kitchen_lights_ble` with category **Integration**
+3. Add `https://github.com/core23/hacs_nolte_lights_led` with category **Integration**
 4. Search for *Nolte Kitchen Lights BLE* and download it
 5. Restart Home Assistant
 
