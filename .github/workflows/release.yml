@@ -1,0 +1,25 @@
+name: Release
+
+on:
+  release:
+    types:
+      - published
+
+jobs:
+  version-check:
+    name: Verify manifest version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Compare release tag with manifest version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          manifest="$(jq -r .version custom_components/nolte_kitchen_lights_ble/manifest.json)"
+          if [ "$tag" != "$manifest" ]; then
+            echo "::error::Release tag '$tag' does not match manifest version '$manifest'."
+            echo "Bump 'version' in manifest.json and re-create the release."
+            exit 1
+          fi
+          echo "Release $tag matches the manifest version."
