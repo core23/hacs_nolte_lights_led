@@ -33,8 +33,22 @@ class NolteKitchenLightsInstance:
         self._should_reconnect = True
         self._lock = asyncio.Lock()
         self._reconnect_task: asyncio.Task | None = None
+        self._failures = 0
 
         self._start_reconnect()
+
+    def _log_failure(self, message: str, *args: object) -> None:
+        """Warn on the first failure of a series, then log repeats at debug to avoid spam."""
+        self._failures += 1
+        if self._failures == 1:
+            LOGGER.warning("[%s] " + message + " (repeated failures are logged at debug level)", self._mac, *args)
+        else:
+            LOGGER.debug("[%s] " + message + " (failure #%d)", self._mac, *args, self._failures)
+
+    def _log_recovered(self) -> None:
+        if self._failures:
+            LOGGER.info("[%s] Connection restored after %d failed attempt(s)", self._mac, self._failures)
+            self._failures = 0
 
     def _start_reconnect(self) -> None:
         if self._reconnect_task is None or self._reconnect_task.done():
@@ -70,10 +84,12 @@ class NolteKitchenLightsInstance:
                     await self._client.start_notify(READ_UUID, self.on_start_notify)
                     await self._client.write_gatt_char(COMMAND_UUID, bytes.fromhex("73656c66"))
                     self._is_initialized = True
+                    self._log_recovered()
+                    LOGGER.debug("[%s] Initialized", self._mac)
                     return
-            LOGGER.warning("Cannot init: service %s not found on %s", SERVICE_UUID, self._mac)
+            self._log_failure("Cannot init: service %s or characteristic %s not found", SERVICE_UUID, READ_UUID)
         except (BleakError, TimeoutError) as error:
-            LOGGER.warning("Cannot init: %s", error)
+            self._log_failure("Cannot init: %r", error)
 
     async def _send(self, data: bytes) -> bool:
         async with self._lock:
@@ -83,11 +99,12 @@ class NolteKitchenLightsInstance:
                 await self._init_locked()
 
             if self._client is None or not self._client.is_connected:
+                LOGGER.warning("[%s] Command dropped: light not connected", self._mac)
                 return False
             try:
                 await self._client.write_gatt_char(WRITE_UUID, data)
             except (BleakError, TimeoutError) as error:
-                LOGGER.warning("Cannot send: %s", error)
+                LOGGER.warning("[%s] Cannot send command, reconnecting: %r", self._mac, error)
                 self._is_initialized = False
                 self._start_reconnect()
                 return False
@@ -122,18 +139,16 @@ class NolteKitchenLightsInstance:
             self._is_on = False
 
     async def _connect_locked(self) -> None:
-        LOGGER.debug("Trying to connect ...")
         if self._client is not None and self._client.is_connected:
-            LOGGER.debug("Already connected")
             return
+        LOGGER.debug("[%s] Trying to connect", self._mac)
 
         # Always look the device up again: the adapter or proxy that last saw it may have changed.
         self._get_device()
         if self._device is None:
-            LOGGER.warning(
-                "Cannot connect: %s not seen by Home Assistant Bluetooth (out of range, "
-                "or connected to another client such as the phone app)",
-                self._mac,
+            self._log_failure(
+                "Cannot connect: device not seen by any Home Assistant Bluetooth adapter or proxy "
+                "(out of range, or connected to another client such as the phone app)"
             )
             return
 
@@ -148,11 +163,11 @@ class NolteKitchenLightsInstance:
                 )
                 or self._device,
             )
-            LOGGER.debug("Connected")
+            LOGGER.debug("[%s] Connected via %s", self._mac, getattr(self._device, "details", None))
         except (BleakError, TimeoutError) as error:
             self._client = None
             self._is_initialized = False
-            LOGGER.warning("Cannot connect: %s", error)
+            self._log_failure("Cannot connect via %s: %r", getattr(self._device, "details", None), error)
 
     async def disconnect(self) -> None:
         self._should_reconnect = False
@@ -164,23 +179,28 @@ class NolteKitchenLightsInstance:
                 try:
                     await client.disconnect()
                 except BleakError as error:
-                    LOGGER.warning("Cannot disconnect: %s", error)
+                    LOGGER.warning("[%s] Cannot disconnect: %r", self._mac, error)
 
     async def reconnect(self) -> None:
         while self._should_reconnect and not self._is_initialized:
-            await self.init_lights()
+            try:
+                await self.init_lights()
+            except Exception:
+                LOGGER.exception("[%s] Unexpected error while reconnecting", self._mac)
             if not self._is_initialized:
                 await asyncio.sleep(10)
 
     def on_disconnect(self, client: BleakClient) -> None:
-        LOGGER.debug("Disconnected")
+        if self._should_reconnect:
+            LOGGER.info("[%s] Connection lost, reconnecting", self._mac)
+        LOGGER.debug("[%s] Disconnected", self._mac)
         self._client = None
         self._is_initialized = False
         if self._should_reconnect:
             self._start_reconnect()
 
     def on_start_notify(self, sender: object, data: bytearray) -> None:
-        LOGGER.debug("Start notify done. Sender: %s data: %s", sender, data)
+        LOGGER.debug("[%s] Notification from %s: %s", self._mac, sender, data.hex())
 
     def get_command(self, brightness: int, color_temp_kelvin: int) -> bytes:
         brightness = max(0, min(brightness, 254))
