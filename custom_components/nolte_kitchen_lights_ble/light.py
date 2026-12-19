@@ -12,10 +12,11 @@ from homeassistant.components.light import (
     LightEntity,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_MAC, CONF_NAME
+from homeassistant.const import CONF_MAC, CONF_NAME, STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import DOMAIN
 from .nolte_kitchen_lights import NolteKitchenLightsInstance
@@ -31,13 +32,15 @@ async def async_setup_entry(
     async_add_entities([KitchenLight(entry, hass)])
 
 
-class KitchenLight(LightEntity):
+class KitchenLight(LightEntity, RestoreEntity):
     _attr_color_mode = ColorMode.COLOR_TEMP
     _attr_supported_color_modes = {ColorMode.COLOR_TEMP}
     _attr_min_color_temp_kelvin = 2000
     _attr_max_color_temp_kelvin = 6500
     _attr_has_entity_name = True
     _attr_name = None
+    _attr_should_poll = False
+    _attr_assumed_state = True
 
     def __init__(self, entry: ConfigEntry, hass: HomeAssistant) -> None:
         mac: str = entry.data[CONF_MAC]
@@ -71,20 +74,30 @@ class KitchenLight(LightEntity):
     def is_on(self) -> bool | None:
         return self._state
 
-    async def async_turn_on(self, **kwargs: Any) -> None:
-        if ATTR_BRIGHTNESS in kwargs:
-            self._brightness = kwargs[ATTR_BRIGHTNESS]
-        if ATTR_COLOR_TEMP_KELVIN in kwargs:
-            self._color_temp_kelvin = kwargs[ATTR_COLOR_TEMP_KELVIN]
-        await self._light.turn_on(self._brightness, self._color_temp_kelvin)
+    async def async_added_to_hass(self) -> None:
+        if (last := await self.async_get_last_state()) is not None:
+            self._light.restore(
+                last.state == STATE_ON if last.state in (STATE_ON, STATE_OFF) else None,
+                last.attributes.get(ATTR_BRIGHTNESS),
+                last.attributes.get(ATTR_COLOR_TEMP_KELVIN),
+            )
+        self._sync_state()
 
-    async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._light.turn_off()
-
-    async def async_will_remove_from_hass(self) -> None:
-        await self._light.disconnect()
-
-    async def async_update(self) -> None:
+    def _sync_state(self) -> None:
         self._state = self._light.is_on
         self._brightness = self._light.brightness
         self._color_temp_kelvin = self._light.color_temp_kelvin
+        self.async_write_ha_state()
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._light.turn_on(
+            kwargs.get(ATTR_BRIGHTNESS), kwargs.get(ATTR_COLOR_TEMP_KELVIN)
+        )
+        self._sync_state()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._light.turn_off()
+        self._sync_state()
+
+    async def async_will_remove_from_hass(self) -> None:
+        await self._light.disconnect()

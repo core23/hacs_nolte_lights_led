@@ -32,39 +32,67 @@ class NolteKitchenLightsInstance:
         self._color_temp_kelvin: int = (kelvin_min + kelvin_max) // 2
         self._is_initialized = False
         self._should_reconnect = True
+        self._lock = asyncio.Lock()
+        self._reconnect_task: asyncio.Task | None = None
 
-        hass.async_create_task(self.reconnect())
+        self._start_reconnect()
+
+    def _start_reconnect(self) -> None:
+        if self._reconnect_task is None or self._reconnect_task.done():
+            self._reconnect_task = self._hass.async_create_background_task(
+                self.reconnect(), f"nolte_kitchen_lights_ble reconnect {self._mac}"
+            )
 
     def _get_device(self) -> None:
         self._device = bluetooth.async_ble_device_from_address(
             self._hass, self._mac, connectable=True
         )
 
+    def restore(self, is_on: bool | None, brightness: int | None, color_temp_kelvin: int | None) -> None:
+        self._is_on = is_on
+        if brightness is not None:
+            self._brightness = brightness
+        if color_temp_kelvin is not None:
+            self._color_temp_kelvin = color_temp_kelvin
+
     async def init_lights(self) -> None:
-        await self.connect()
+        async with self._lock:
+            await self._init_locked()
+
+    async def _init_locked(self) -> None:
+        await self._connect_locked()
+        if self._client is None:
+            return
         try:
-            if self._client is None or self._client.services is None:
-                return
             for service in self._client.services:
-                if service.uuid == SERVICE_UUID:
-                    for char in service.characteristics:
-                        if char.uuid == READ_UUID:
-                            await self._client.start_notify(char.uuid, self.on_start_notify)
-                            await self._client.write_gatt_char(COMMAND_UUID, bytes.fromhex('73656c66'))
-            self._is_initialized = True
-        except BleakError as error:
+                if service.uuid != SERVICE_UUID:
+                    continue
+                if any(char.uuid == READ_UUID for char in service.characteristics):
+                    await self._client.start_notify(READ_UUID, self.on_start_notify)
+                    await self._client.write_gatt_char(COMMAND_UUID, bytes.fromhex("73656c66"))
+                    self._is_initialized = True
+                    return
+            LOGGER.warning("Cannot init: service %s not found on %s", SERVICE_UUID, self._mac)
+        except (BleakError, asyncio.TimeoutError) as error:
             LOGGER.warning("Cannot init: %s", error)
 
     async def _send(self, data: bytes) -> bool:
-        if self._is_initialized:
-            await self.connect()
-        else:
-            await self.init_lights()
+        async with self._lock:
+            if self._is_initialized:
+                await self._connect_locked()
+            if not self._is_initialized or self._client is None:
+                await self._init_locked()
 
-        if self._client is not None and self._client.is_connected:
-            await self._client.write_gatt_char(WRITE_UUID, data)
+            if self._client is None or not self._client.is_connected:
+                return False
+            try:
+                await self._client.write_gatt_char(WRITE_UUID, data)
+            except (BleakError, asyncio.TimeoutError) as error:
+                LOGGER.warning("Cannot send: %s", error)
+                self._is_initialized = False
+                self._start_reconnect()
+                return False
             return True
-        return False
 
     @property
     def mac(self) -> str:
@@ -94,7 +122,7 @@ class NolteKitchenLightsInstance:
         if await self._send(self.get_command(0, 0)):
             self._is_on = False
 
-    async def connect(self) -> None:
+    async def _connect_locked(self) -> None:
         LOGGER.debug("Trying to connect ...")
         if self._client is not None and self._client.is_connected:
             LOGGER.debug("Already connected")
@@ -129,32 +157,35 @@ class NolteKitchenLightsInstance:
 
     async def disconnect(self) -> None:
         self._should_reconnect = False
-        if self._client is None:
-            return
-        if self._client.is_connected:
-            try:
-                await self._client.disconnect()
-            except BleakError as error:
-                LOGGER.warning("Cannot disconnect: %s", error)
-        self._client = None
+        if self._reconnect_task is not None:
+            self._reconnect_task.cancel()
+        async with self._lock:
+            client, self._client = self._client, None
+            if client is not None and client.is_connected:
+                try:
+                    await client.disconnect()
+                except BleakError as error:
+                    LOGGER.warning("Cannot disconnect: %s", error)
 
     async def reconnect(self) -> None:
         while self._should_reconnect and not self._is_initialized:
-            await asyncio.sleep(10)
-            if self._should_reconnect:
-                await self.init_lights()
+            await self.init_lights()
+            if not self._is_initialized:
+                await asyncio.sleep(10)
 
     def on_disconnect(self, client: BleakClient) -> None:
         LOGGER.debug("Disconnected")
         self._client = None
         self._is_initialized = False
-        self._hass.async_create_task(self.reconnect())
+        if self._should_reconnect:
+            self._start_reconnect()
 
     def on_start_notify(self, sender: object, data: bytearray) -> None:
         LOGGER.debug("Start notify done. Sender: %s data: %s", sender, data)
 
     def get_command(self, brightness: int, color_temp_kelvin: int) -> bytes:
-        brightness = min(brightness, 254)
+        brightness = max(0, min(brightness, 254))
+        color_temp_kelvin = max(self._kelvin_min, min(color_temp_kelvin, self._kelvin_max))
         warm_brightness = int(
             (1.0 - (float(color_temp_kelvin - self._kelvin_min) / float(self._kelvin_max - self._kelvin_min)))
             * 254.0
