@@ -47,10 +47,10 @@ class KitchenLight(LightEntity):
             self._attr_min_color_temp_kelvin,
             self._attr_max_color_temp_kelvin,
         )
-        self._attr_unique_id = f"nolte_kitchen_light_{mac.replace(':', '_').lower()}"
+        self._attr_unique_id = entry.entry_id
         self._attr_device_info = DeviceInfo(
             connections={(CONNECTION_BLUETOOTH, mac)},
-            identifiers={(DOMAIN, mac)},
+            identifiers={(DOMAIN, entry.entry_id)},
             name=entry.data[CONF_NAME],
             manufacturer="Nolte",
             model="LED-Emotion-Bluetooth-Modul",

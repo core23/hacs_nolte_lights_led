@@ -10,13 +10,25 @@
         "data_description": {
           "mac": "Bluetooth-MAC-Adresse des Lichtcontrollers (z. B. AA:BB:CC:DD:EE:FF). Das Gerät erscheint in Apps wie nRF Connect unter dem Namen \"Quintic BLE\"."
         }
+      },
+      "reconfigure": {
+        "title": "Nolte Küchenbeleuchtung BLE",
+        "data": {
+          "mac": "MAC-Adresse",
+          "name": "Name"
+        },
+        "data_description": {
+          "mac": "Bluetooth-MAC-Adresse des Lichtcontrollers (z. B. AA:BB:CC:DD:EE:FF). Das Gerät erscheint in Apps wie nRF Connect unter dem Namen \"Quintic BLE\"."
+        }
       }
     },
     "error": {
-      "invalid_mac": "Ungültige MAC-Adresse. Erwartetes Format: AA:BB:CC:DD:EE:FF"
+      "invalid_mac": "Ungültige MAC-Adresse. Erwartetes Format: AA:BB:CC:DD:EE:FF",
+      "already_configured": "Dieses Gerät ist bereits konfiguriert."
     },
     "abort": {
-      "already_configured": "Dieses Gerät ist bereits konfiguriert."
+      "already_configured": "Dieses Gerät ist bereits konfiguriert.",
+      "reconfigure_successful": "Die Adresse wurde aktualisiert."
     }
   }
 }
