@@ -6,6 +6,7 @@ import asyncio
 import logging
 
 from bleak import BleakClient, BleakError
+from bleak_retry_connector import establish_connection
 
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
@@ -32,7 +33,7 @@ class NolteKitchenLightsInstance:
         self._is_initialized = False
         self._should_reconnect = True
 
-        hass.async_create_task(self.init_lights())
+        hass.async_create_task(self.reconnect())
 
     def _get_device(self) -> None:
         self._device = bluetooth.async_ble_device_from_address(
@@ -95,29 +96,36 @@ class NolteKitchenLightsInstance:
 
     async def connect(self) -> None:
         LOGGER.debug("Trying to connect ...")
-        if self._device is None:
-            self._get_device()
-
-        if self._device is not None and self._client is None:
-            self._client = BleakClient(
-                self._device,
-                disconnected_callback=self.on_disconnect,
-            )
-
-        if self._client is None:
-            LOGGER.debug("Cannot connect: no device found")
+        if self._client is not None and self._client.is_connected:
+            LOGGER.debug("Already connected")
             return
 
-        if self._client.is_connected:
-            LOGGER.debug("Already connected")
-        else:
-            try:
-                await self._client.connect()
-                LOGGER.debug("Connected")
-            except (BleakError, asyncio.TimeoutError) as error:
-                self._client = None
-                self._is_initialized = False
-                LOGGER.warning("Cannot connect: %s", error)
+        # Always look the device up again: the adapter or proxy that last saw it may have changed.
+        self._get_device()
+        if self._device is None:
+            LOGGER.warning(
+                "Cannot connect: %s not seen by Home Assistant Bluetooth (out of range, "
+                "or connected to another client such as the phone app)",
+                self._mac,
+            )
+            return
+
+        try:
+            self._client = await establish_connection(
+                BleakClient,
+                self._device,
+                self._mac,
+                disconnected_callback=self.on_disconnect,
+                ble_device_callback=lambda: bluetooth.async_ble_device_from_address(
+                    self._hass, self._mac, connectable=True
+                )
+                or self._device,
+            )
+            LOGGER.debug("Connected")
+        except (BleakError, asyncio.TimeoutError) as error:
+            self._client = None
+            self._is_initialized = False
+            LOGGER.warning("Cannot connect: %s", error)
 
     async def disconnect(self) -> None:
         self._should_reconnect = False
@@ -131,14 +139,15 @@ class NolteKitchenLightsInstance:
         self._client = None
 
     async def reconnect(self) -> None:
-        await asyncio.sleep(3)
-        if not self._should_reconnect:
-            return
-        await self.connect()
+        while self._should_reconnect and not self._is_initialized:
+            await asyncio.sleep(10)
+            if self._should_reconnect:
+                await self.init_lights()
 
     def on_disconnect(self, client: BleakClient) -> None:
         LOGGER.debug("Disconnected")
         self._client = None
+        self._is_initialized = False
         self._hass.async_create_task(self.reconnect())
 
     def on_start_notify(self, sender: object, data: bytearray) -> None:
