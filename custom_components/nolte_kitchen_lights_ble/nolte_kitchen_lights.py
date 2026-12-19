@@ -7,7 +7,6 @@ import logging
 
 from bleak import BleakClient, BleakError
 from bleak_retry_connector import establish_connection
-
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
 
@@ -73,7 +72,7 @@ class NolteKitchenLightsInstance:
                     self._is_initialized = True
                     return
             LOGGER.warning("Cannot init: service %s not found on %s", SERVICE_UUID, self._mac)
-        except (BleakError, asyncio.TimeoutError) as error:
+        except (BleakError, TimeoutError) as error:
             LOGGER.warning("Cannot init: %s", error)
 
     async def _send(self, data: bytes) -> bool:
@@ -87,7 +86,7 @@ class NolteKitchenLightsInstance:
                 return False
             try:
                 await self._client.write_gatt_char(WRITE_UUID, data)
-            except (BleakError, asyncio.TimeoutError) as error:
+            except (BleakError, TimeoutError) as error:
                 LOGGER.warning("Cannot send: %s", error)
                 self._is_initialized = False
                 self._start_reconnect()
@@ -150,7 +149,7 @@ class NolteKitchenLightsInstance:
                 or self._device,
             )
             LOGGER.debug("Connected")
-        except (BleakError, asyncio.TimeoutError) as error:
+        except (BleakError, TimeoutError) as error:
             self._client = None
             self._is_initialized = False
             LOGGER.warning("Cannot connect: %s", error)
