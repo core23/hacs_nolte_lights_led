@@ -87,6 +87,12 @@ Scan for Bluetooth devices with an app such as **nRF Connect** and look for a de
 3. Enter the MAC address and, optionally, a name
 4. Click **Submit**
 
+### Changing the MAC address later
+
+Open the integration under **Settings → Devices & Services**, click the **⋮** menu of the
+entry and choose **Reconfigure**. Enter the new MAC address (and name, if you like). The
+integration reloads; device, entity ID, history and automations are kept.
+
 ## Troubleshooting
 
 <details>
