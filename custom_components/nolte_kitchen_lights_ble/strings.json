@@ -30,5 +30,12 @@
       "already_configured": "This device is already configured.",
       "reconfigure_successful": "The address was updated."
     }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "name": "Connection"
+      }
+    }
   }
 }

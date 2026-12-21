@@ -93,6 +93,12 @@ Open the integration under **Settings → Devices & Services**, click the **⋮*
 entry and choose **Reconfigure**. Enter the new MAC address (and name, if you like). The
 integration reloads; device, entity ID, history and automations are kept.
 
+## Health check
+
+Each controller gets a diagnostic **Connection** entity (`binary_sensor`, class
+connectivity). It is `on` while the controller is connected and initialized and `off` while
+Home Assistant cannot reach it, so you can alert on it with an automation.
+
 ## Troubleshooting
 
 <details>
