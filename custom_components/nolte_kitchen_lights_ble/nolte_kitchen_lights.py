@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 
 from bleak import BleakClient, BleakError
 from bleak_retry_connector import establish_connection
 from homeassistant.components import bluetooth
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 
 SERVICE_UUID = "0000cc02-0000-1000-8000-00805f9b34fb"
 WRITE_UUID = "0000ee03-0000-1000-8000-00805f9b34fb"
@@ -30,12 +31,29 @@ class NolteKitchenLightsInstance:
         self._kelvin_max = kelvin_max
         self._color_temp_kelvin: int = (kelvin_min + kelvin_max) // 2
         self._is_initialized = False
+        self._listeners: list[Callable[[], None]] = []
         self._should_reconnect = True
         self._lock = asyncio.Lock()
         self._reconnect_task: asyncio.Task | None = None
         self._failures = 0
 
         self._start_reconnect()
+
+    @property
+    def connected(self) -> bool:
+        return self._is_initialized
+
+    @callback
+    def add_connection_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
+
+    def _set_initialized(self, value: bool) -> None:
+        if value == self._is_initialized:
+            return
+        self._is_initialized = value
+        for listener in list(self._listeners):
+            listener()
 
     def _log_failure(self, message: str, *args: object) -> None:
         """Warn on the first failure of a series, then log repeats at debug to avoid spam."""
@@ -83,7 +101,7 @@ class NolteKitchenLightsInstance:
                 if any(char.uuid == READ_UUID for char in service.characteristics):
                     await self._client.start_notify(READ_UUID, self.on_start_notify)
                     await self._client.write_gatt_char(COMMAND_UUID, bytes.fromhex("73656c66"))
-                    self._is_initialized = True
+                    self._set_initialized(True)
                     self._log_recovered()
                     LOGGER.debug("[%s] Initialized", self._mac)
                     return
@@ -105,7 +123,7 @@ class NolteKitchenLightsInstance:
                 await self._client.write_gatt_char(WRITE_UUID, data)
             except (BleakError, TimeoutError) as error:
                 LOGGER.warning("[%s] Cannot send command, reconnecting: %r", self._mac, error)
-                self._is_initialized = False
+                self._set_initialized(False)
                 self._start_reconnect()
                 return False
             return True
@@ -166,7 +184,7 @@ class NolteKitchenLightsInstance:
             LOGGER.debug("[%s] Connected via %s", self._mac, getattr(self._device, "details", None))
         except (BleakError, TimeoutError) as error:
             self._client = None
-            self._is_initialized = False
+            self._set_initialized(False)
             self._log_failure("Cannot connect via %s: %r", getattr(self._device, "details", None), error)
 
     async def disconnect(self) -> None:
@@ -195,7 +213,7 @@ class NolteKitchenLightsInstance:
             LOGGER.info("[%s] Connection lost, reconnecting", self._mac)
         LOGGER.debug("[%s] Disconnected", self._mac)
         self._client = None
-        self._is_initialized = False
+        self._set_initialized(False)
         if self._should_reconnect:
             self._start_reconnect()
 

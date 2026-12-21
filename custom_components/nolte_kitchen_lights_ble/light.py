@@ -18,8 +18,7 @@ from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceIn
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import DOMAIN
-from .nolte_kitchen_lights import NolteKitchenLightsInstance
+from .const import DOMAIN, KELVIN_MAX, KELVIN_MIN
 
 LOGGER = logging.getLogger(__name__)
 
@@ -29,27 +28,22 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    async_add_entities([KitchenLight(entry, hass)])
+    async_add_entities([KitchenLight(entry)])
 
 
 class KitchenLight(LightEntity, RestoreEntity):
     _attr_color_mode = ColorMode.COLOR_TEMP
     _attr_supported_color_modes: ClassVar[set[ColorMode]] = {ColorMode.COLOR_TEMP}
-    _attr_min_color_temp_kelvin = 2000
-    _attr_max_color_temp_kelvin = 6500
+    _attr_min_color_temp_kelvin = KELVIN_MIN
+    _attr_max_color_temp_kelvin = KELVIN_MAX
     _attr_has_entity_name = True
     _attr_name = None
     _attr_should_poll = False
     _attr_assumed_state = True
 
-    def __init__(self, entry: ConfigEntry, hass: HomeAssistant) -> None:
+    def __init__(self, entry: ConfigEntry) -> None:
         mac: str = entry.data[CONF_MAC]
-        self._light = NolteKitchenLightsInstance(
-            mac,
-            hass,
-            self._attr_min_color_temp_kelvin,
-            self._attr_max_color_temp_kelvin,
-        )
+        self._light = entry.runtime_data
         self._attr_unique_id = entry.entry_id
         self._attr_device_info = DeviceInfo(
             connections={(CONNECTION_BLUETOOTH, mac)},
@@ -98,6 +92,3 @@ class KitchenLight(LightEntity, RestoreEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._light.turn_off()
         self._sync_state()
-
-    async def async_will_remove_from_hass(self) -> None:
-        await self._light.disconnect()
