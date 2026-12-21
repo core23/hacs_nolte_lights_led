@@ -106,6 +106,23 @@ connection is established at all.
 </details>
 
 <details>
+<summary><strong>The light disappears from Home Assistant after my phone connected</strong></summary>
+
+The controller accepts only **one** Bluetooth connection at a time. While your phone (or
+the vendor app) is connected, the module stops advertising, so Home Assistant no longer
+sees it and cannot connect. A forced takeover is not possible: an existing connection can
+only be ended by the connected client or by the module itself.
+
+To fix it:
+
+1. Disconnect in the vendor app, or switch Bluetooth off on the phone. Swiping the app
+   away is often not enough.
+2. If the connection hangs, power-cycle the controller (mains off and on).
+3. For permanent use with Home Assistant, avoid the vendor app so the module stays free.
+
+</details>
+
+<details>
 <summary><strong>The light shows the wrong state</strong></summary>
 
 The module never reports its state back, so Home Assistant works with an *assumed state*.
